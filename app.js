@@ -33,12 +33,10 @@ function setupDialog(){const c=config();$('#app').insertAdjacentHTML('beforeend'
 async function start(){
   const {data:{session},error:sessionError}=await db.auth.getSession();
   if(sessionError)throw sessionError;
-  if(!session){
+ if(!session){
     authView();
-    $('#authHint').insertAdjacentHTML('beforeend',' <button type="button" id="setupLink" class="inline">Database setup</button>');
-    $('#setupLink').onclick=setupDialog;
     return;
-  }
+}
   user=session.user;
   const {data:p,error}=await db.from('profiles').select('id,full_name,username,email').eq('id',user.id).maybeSingle();
   if(error)toast('Profile could not be loaded: '+error.message);
