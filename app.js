@@ -3,8 +3,8 @@ const $=s=>document.querySelector(s), money=n=>'₹'+Number(n||0).toLocaleString
 let db=null, user=null, profile=null, tab='Home', page='', selected=null, cache={homes:[],people:[],groups:[]};
 // Configure these two values before publishing so every visitor uses the
 // same Supabase project. Use the anon/publishable key only, never service_role.
-const SUPABASE_URL='PASTE_SUPABASE_PROJECT_URL_HERE';
-const SUPABASE_ANON_KEY='PASTE_SUPABASE_ANON_OR_PUBLISHABLE_KEY_HERE';
+const SUPABASE_URL='https://nzentkyxlkwacphsfjte.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_NkiikkNAiVkyPuyOzH2YaQ_D9c0jNx2';
 const config=()=>({
   url: SUPABASE_URL.startsWith('https://') ? SUPABASE_URL : (localStorage.getItem('kk_url')||''),
   key: SUPABASE_ANON_KEY.startsWith('eyJ') || SUPABASE_ANON_KEY.startsWith('sb_publishable_')
