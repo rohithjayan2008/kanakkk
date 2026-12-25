@@ -96,7 +96,23 @@ let deletionOutgoing=(cache.deletionRequests||[]).filter(x=>x.requested_by===use
         </span>
       </div>`;
     }).join('');
+let deletionReceived=deletionIncoming.map(x=>{
+  return `<div class="personrow">
+    <span><b>Connection deletion request</b>
+    <small>Someone wants to delete your connection.</small></span>
+    <span>
+      <button class="primary" data-accept-deletion="${x.id}">Accept</button>
+      <button class="danger" data-reject-deletion="${x.id}">Reject</button>
+    </span>
+  </div>`;
+}).join('');
 
+let deletionSent=deletionOutgoing.map(x=>{
+  return `<div class="personrow">
+    <span><b>Deletion request sent</b>
+    <small>Waiting for the other person to accept.</small></span>
+  </div>`;
+}).join('');
     let sent=outgoing.map(x=>{
       let other=x.recipient_profile;
       return `<div class="personrow">
