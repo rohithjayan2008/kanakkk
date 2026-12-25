@@ -178,7 +178,22 @@ async function rejectConnection(id){
   await loadAll();
   render();
 }
+async function deleteConnection(id){
+  if(!confirm('Delete this connection and all its transaction history? This cannot be undone.'))return;
 
+  const {data,error}=await db.from('connections')
+    .delete()
+    .eq('id',id)
+    .select('id');
+
+  if(error)throw error;
+  if(!data || data.length===0)throw Error('Connection was not deleted. Check permissions.');
+
+  selected=null;
+  toast('Connection and transaction history deleted.');
+  await loadAll();
+  render();
+}
 async function addHomeEntry(f){if(!selected)throw Error('Select a home first.');let {error}=await db.from('home_transactions').insert({home_id:selected,created_by:user.id,kind:f.kind,amount:Number(f.amount),reason:f.reason});if(error)throw error}
 async function addDebt(f){let c=cache.people.find(x=>x.id===selected);if(!c)throw Error('Select a person first.');let {error}=await db.from('person_transactions').insert({connection_id:c.id,created_by:user.id,direction:f.direction,amount:Number(f.amount),reason:f.reason});if(error)throw error}
 function billModal(){if(!selected)return;modal('Add a group bill',[['title','Bill description','text'],['total','Total amount (₹)','number'],['split_type','Split type','select:equal,separate']],async f=>{let group=cache.groups.find(g=>g.id===selected),members=(group.group_members||[]).filter(m=>m.status==='accepted');let {data:b,error}=await db.from('group_bills').insert({group_id:selected,created_by:user.id,title:f.title,total:Number(f.total),paid_by:user.id,split_type:f.split_type}).select().single();if(error)throw error;if(!members.length)throw Error('Add an accepted member before creating a bill.');let share=Number(f.total)/members.length;let rows=members.map(m=>({bill_id:b.id,user_id:m.user_id,amount:f.split_type==='equal'?share:share}));let {error:e}=await db.from('bill_shares').insert(rows);if(e)throw e;if(f.split_type==='separate')toast('This starter records equal shares for now; custom-share entry is the next enhancement.')})}
