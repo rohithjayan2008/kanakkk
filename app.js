@@ -105,7 +105,8 @@ function subpage(){
       <h3>Sent requests (${outgoing.length})</h3>
       ${sent||'<p class="muted">No sent requests.</p>'}
       <h3>Connected people</h3>
-      ${cards?`<div class="peoplelist">${cards}</div>`:'<p class="muted">No connections yet.</p>'}`;
+     ${cards?`<div class="peoplelist">${cards}</div>`:'<p class="muted">No connections yet.</p>'}
+${selected?detailView():''}`;
   }
 
   let cards=arr.map(x=>{
