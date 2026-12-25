@@ -81,7 +81,9 @@ function subpage(){
   if(page==='people'){
     let incoming=cache.people.filter(x=>x.recipient===user.id&&x.status==='pending');
     let outgoing=cache.people.filter(x=>x.requester===user.id&&x.status==='pending');
+    let deletionIncoming=(cache.deletionRequests||[]).filter(x=>x.recipient===user.id&&x.status==='pending');
 
+let deletionOutgoing=(cache.deletionRequests||[]).filter(x=>x.requested_by===user.id&&x.status==='pending');
     let requests=incoming.map(x=>{
       let other=x.requester_profile;
       return `<div class="personrow">
