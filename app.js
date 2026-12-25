@@ -85,7 +85,11 @@ function subpage(){
 
     let cards=arr.map(x=>{
       let other=x.requester===user.id?x.recipient_profile:x.requester_profile;
-      let bal=(x.transactions||[]).reduce((s,t)=>s+(t.direction==='they_owe_me'?1:-1)*Number(t.amount),0);
+   let bal=(x.transactions||[]).reduce((s,t)=>{
+  let sign=t.direction==='they_owe_me'?1:-1;
+  if(t.created_by!==user.id) sign=-sign;
+  return s+sign*Number(t.amount);
+},0);
       return `<button class="personrow" data-open="${x.id}">
         <span class="avatar">${esc((other?.full_name||'?')[0])}</span>
         <span><b>${esc(other?.full_name||'Unknown')}</b><small>@${esc(other?.username||'')}</small></span>
