@@ -47,7 +47,26 @@ async function start(){
     if(!s){user=null;profile=null;authView();}
   });
 }
-async function loadAll(){const [h,p,g]=await Promise.all([db.from('homes').select('*,home_members(user_id,status,role,profiles(full_name,username)),home_transactions(*)').order('created_at',{ascending:false}),db.from('connections').select('*,transactions:person_transactions(*),requester_profile:profiles!connections_requester_fkey(id,full_name,username),recipient_profile:profiles!connections_recipient_fkey(id,full_name,username)'),db.from('groups').select('*,group_members(user_id,status,profiles(full_name,username)),group_bills(*,bill_shares(*))').order('created_at',{ascending:false})]);if(h.error)toast(h.error.message);if(p.error)toast(p.error.message);if(g.error)toast(g.error.message);cache={homes:h.data||[],people:p.data||[],groups:g.data||[]};}
+async function loadAll(){
+  const [h,p,g,d]=await Promise.all([
+    db.from('homes').select('*,home_members(user_id,status,role,profiles(full_name,username)),home_transactions(*)').order('created_at',{ascending:false}),
+    db.from('connections').select('*,transactions:person_transactions(*),requester_profile:profiles!connections_requester_fkey(id,full_name,username),recipient_profile:profiles!connections_recipient_fkey(id,full_name,username)'),
+    db.from('groups').select('*,group_members(user_id,status,profiles(full_name,username)),group_bills(*,bill_shares(*))').order('created_at',{ascending:false}),
+    db.from('connection_deletion_requests').select('*')
+  ]);
+
+  if(h.error)toast(h.error.message);
+  if(p.error)toast(p.error.message);
+  if(g.error)toast(g.error.message);
+  if(d.error)toast(d.error.message);
+
+  cache={
+    homes:h.data||[],
+    people:p.data||[],
+    groups:g.data||[],
+    deletionRequests:d.data||[]
+  };
+}
 function render(){const nm=profile?.full_name||user.email,un=profile?.username||'';$('#app').innerHTML=`<header><a class="brand" href="#"> <i>K</i> KANAKKK</a><span>Welcome, ${esc(nm)}</span></header><nav><button class="${tab==='Home'?'active':''}" data-tab="Home">⌂ &nbsp;Home</button><button class="${tab==='Account'?'active':''}" data-tab="Account">◎ &nbsp;Account</button></nav><main id="main">${tab==='Account'?accountView(nm,un):page?subpage():homeView()}</main><footer>KANAKKK · Keep every calculation clear.</footer>`;document.querySelectorAll('[data-accept]').forEach(b=>b.onclick=()=>acceptConnection(b.dataset.accept).catch(err=>toast(err.message)));
 
 document.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>rejectConnection(b.dataset.reject).catch(err=>toast(err.message)));document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;page='';selected=null;render()});document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>deleteConnection(b.dataset.delete).catch(err=>toast(err.message)));document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>action(b.dataset.action,b.dataset.id));document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selected=b.dataset.open;render()});document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{selected=null;render()});$('#logout')?.addEventListener('click',async()=>{await db.auth.signOut();});$('#addHome')?.addEventListener('click',()=>modal('Create a home',[['name','Home name','text']],createHome));$('#addPerson')?.addEventListener('click',()=>modal('Add a person',[['username','Their unique username','text']],addPerson));$('#addGroup')?.addEventListener('click',()=>modal('Create a group',[['name','Group name','text']],createGroup));$('#addHomeEntry')?.addEventListener('click',()=>modal('Record income or expenditure',[['kind','Type','select:income,expense'],['amount','Amount (₹)','number'],['reason','Reason','text']],addHomeEntry));$('#addDebt')?.addEventListener('click',()=>modal('Add a transaction',[['direction','Who owes?','select:they_owe_me,i_owe_them'],['amount','Amount (₹)','number'],['reason','Reason','text']],addDebt));$('#addBill')?.addEventListener('click',()=>billModal());}
