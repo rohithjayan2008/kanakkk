@@ -149,6 +149,11 @@ let deletionSent=deletionOutgoing.map(x=>{
       ${requests||'<p class="muted">No received requests.</p>'}
       <h3>Sent requests (${outgoing.length})</h3>
       ${sent||'<p class="muted">No sent requests.</p>'}
+      <h3>Incoming deletion requests (${deletionIncoming.length})</h3>
+${deletionReceived||'<p class="muted">No deletion requests received.</p>'}
+
+<h3>Outgoing deletion requests (${deletionOutgoing.length})</h3>
+${deletionSent||'<p class="muted">No deletion requests sent.</p>'}
       <h3>Connected people</h3>
      ${cards?`<div class="peoplelist">${cards}</div>`:'<p class="muted">No connections yet.</p>'}
 ${selected?detailView():''}`;
