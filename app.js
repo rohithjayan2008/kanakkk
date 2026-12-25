@@ -203,18 +203,38 @@ async function rejectConnection(id){
   render();
 }
 async function deleteConnection(id){
-  if(!confirm('Delete this connection and all its transaction history? This cannot be undone.'))return;
+  const connection=cache.people.find(x=>x.id===id);
+  if(!connection)throw Error('Connection not found.');
 
-  const {data,error}=await db.from('connections')
-    .delete()
-    .eq('id',id)
-    .select('id');
+  if(connection.status==='pending'||connection.status==='rejected'){
+    if(!confirm('Delete this connection request?'))return;
 
-  if(error)throw error;
-  if(!data || data.length===0)throw Error('Connection was not deleted. Check permissions.');
+    const {data,error}=await db.from('connections')
+      .delete()
+      .eq('id',id)
+      .select('id');
+
+    if(error)throw error;
+    if(!data?.length)throw Error('Could not delete the request.');
+
+    toast('Request deleted.');
+  }else{
+    const recipient=connection.requester===user.id
+      ?connection.recipient
+      :connection.requester;
+
+    const {error}=await db.from('connection_deletion_requests')
+      .insert({
+        connection_id:id,
+        requested_by:user.id,
+        recipient:recipient
+      });
+
+    if(error)throw error;
+    toast('Deletion request sent. The other person must accept it.');
+  }
 
   selected=null;
-  toast('Connection and transaction history deleted.');
   await loadAll();
   render();
 }
