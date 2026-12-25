@@ -71,6 +71,7 @@ function subpage(){
         <span>
           <button class="primary" data-accept="${x.id}">Accept</button>
           <button class="danger" data-reject="${x.id}">Reject</button>
+<button class="danger" data-delete="${x.id}">Delete</button>
         </span>
       </div>`;
     }).join('');
