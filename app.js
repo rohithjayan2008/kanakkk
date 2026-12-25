@@ -80,7 +80,10 @@ function subpage(){
       let other=x.recipient_profile;
       return `<div class="personrow">
         <span><b>${esc(other?.full_name||'Unknown')}</b><small>@${esc(other?.username||'')}</small></span>
-        <small>Request pending</small>
+       <span>
+  <small>Request pending</small>
+  <button class="danger" data-delete="${x.id}">Delete</button>
+</span>
       </div>`;
     }).join('');
 
