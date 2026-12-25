@@ -51,7 +51,88 @@ async function loadAll(){const [h,p,g]=await Promise.all([db.from('homes').selec
 function render(){const nm=profile?.full_name||user.email,un=profile?.username||'';$('#app').innerHTML=`<header><a class="brand" href="#"> <i>K</i> KANAKKK</a><span>Welcome, ${esc(nm)}</span></header><nav><button class="${tab==='Home'?'active':''}" data-tab="Home">⌂ &nbsp;Home</button><button class="${tab==='Account'?'active':''}" data-tab="Account">◎ &nbsp;Account</button></nav><main id="main">${tab==='Account'?accountView(nm,un):page?subpage():homeView()}</main><footer>KANAKKK · Keep every calculation clear.</footer>`;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;page='';selected=null;render()});document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>action(b.dataset.action,b.dataset.id));document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selected=b.dataset.open;render()});document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{selected=null;render()});$('#logout')?.addEventListener('click',async()=>{await db.auth.signOut();});$('#addHome')?.addEventListener('click',()=>modal('Create a home',[['name','Home name','text']],createHome));$('#addPerson')?.addEventListener('click',()=>modal('Add a person',[['username','Their unique username','text']],addPerson));$('#addGroup')?.addEventListener('click',()=>modal('Create a group',[['name','Group name','text']],createGroup));$('#addHomeEntry')?.addEventListener('click',()=>modal('Record income or expenditure',[['kind','Type','select:income,expense'],['amount','Amount (₹)','number'],['reason','Reason','text']],addHomeEntry));$('#addDebt')?.addEventListener('click',()=>modal('Add a transaction',[['direction','Who owes?','select:they_owe_me,i_owe_them'],['amount','Amount (₹)','number'],['reason','Reason','text']],addDebt));$('#addBill')?.addEventListener('click',()=>billModal());}
 function homeView(){return `<section class="hero"><div><small>YOUR FINANCIAL WORKSPACE</small><h1>Money matters, organised.</h1><p>Track household spending, personal balances and shared bills.</p></div><div class="heroMark">₹</div></section><div class="tiles"><button data-action="page-house"><b>⌂</b><h2>House</h2><p>Multiple homes, members, income and expenditure.</p><span>Open →</span></button><button data-action="page-people"><b>♧</b><h2>People</h2><p>Connect with people and keep track of balances.</p><span>Open →</span></button><button data-action="page-group"><b>◉</b><h2>Group</h2><p>Split bills equally or enter custom shares.</p><span>Open →</span></button></div>`}
 function accountView(nm,un){return `<button class="back" data-action="home">← Back</button><h1>Account</h1><section class="profile"><div class="avatar">${esc(nm[0]||'K').toUpperCase()}</div><div><h2>${esc(nm)}</h2><p>@${esc(un)} · ${esc(user.email)}</p></div></section><section><h3>Account status</h3><p>Signed in with verified account status managed by your email provider.</p><p><b>Name:</b> ${esc(nm)}</p><p><b>Username:</b> @${esc(un)}</p><p><b>Email:</b> ${esc(user.email)}</p></section><button id="logout" class="danger">Log out</button>`}
-function subpage(){let title=page[0].toUpperCase()+page.slice(1);let arr=page==='house'?cache.homes:page==='people'?cache.people:cache.groups;let add=page==='house'?'addHome':page==='people'?'addPerson':'addGroup';let cards=arr.map(x=>{if(page==='house'){let tx=x.home_transactions||[],inc=tx.filter(t=>t.kind==='income').reduce((a,t)=>a+Number(t.amount),0),out=tx.filter(t=>t.kind==='expense').reduce((a,t)=>a+Number(t.amount),0),net=inc-out;return `<button class="item" data-open="${x.id}"><h3>${esc(x.name)}</h3><p>${(x.home_members||[]).filter(m=>m.status==='accepted').length} members</p><b class="outline ${net>0?'green':net<0?'red':'yellow'}">Total ${money(net)}</b></button>`}if(page==='people'){let other=x.requester===user.id?x.recipient_profile:x.requester_profile;let bal=(x.transactions||[]).reduce((s,t)=>s+(t.direction==='they_owe_me'?1:-1)*Number(t.amount),0);return `<button class="personrow" data-open="${x.id}"><span class="avatar">${esc((other?.full_name||'?')[0])}</span><span><b>${esc(other?.full_name||'Unknown')}</b><small>@${esc(other?.username||'')}</small></span><strong class="${bal>0?'green':bal<0?'red':'blue'}">${money(Math.abs(bal))}<small>${bal>0?'They owe you':bal<0?'You owe them':'Settled'}</small></strong></button>`}return `<button class="item" data-open="${x.id}"><h3>${esc(x.name)}</h3><p>${(x.group_members||[]).length} members · ${(x.group_bills||[]).length} bills</p></button>`}).join('');return `<button class="back" data-action="home">← Back to Home</button><div class="sectionhead"><div><h1>${title}</h1><p>${page==='house'?'Create separate household spaces.':page==='people'?'Find people by their unique username.':'Split shared expenses with your group.'}</p></div><button class="primary" id="${add}">+ ${page==='people'?'Add people':page==='house'?'Add home':'Create group'}</button></div>${cards?`<div class="${page==='people'?'peoplelist':'items'}">${cards}</div>`:`<div class="empty">Nothing here yet. Use the button above to get started.</div>`}${selected?detailView():''}`}
+
+function subpage(){
+  let title=page[0].toUpperCase()+page.slice(1);
+  let arr=page==='house'?cache.homes:page==='people'?cache.people.filter(x=>x.status==='accepted'):cache.groups;
+  let add=page==='house'?'addHome':page==='people'?'addPerson':'addGroup';
+
+  if(page==='people'){
+    let incoming=cache.people.filter(x=>x.recipient===user.id&&x.status==='pending');
+    let outgoing=cache.people.filter(x=>x.requester===user.id&&x.status==='pending');
+
+    let requests=incoming.map(x=>{
+      let other=x.requester_profile;
+      return `<div class="personrow">
+        <span class="avatar">${esc((other?.full_name||'?')[0])}</span>
+        <span><b>${esc(other?.full_name||'Unknown')}</b><small>@${esc(other?.username||'')}</small></span>
+        <span>
+          <button class="primary" data-accept="${x.id}">Accept</button>
+          <button class="danger" data-reject="${x.id}">Reject</button>
+        </span>
+      </div>`;
+    }).join('');
+
+    let sent=outgoing.map(x=>{
+      let other=x.recipient_profile;
+      return `<div class="personrow">
+        <span><b>${esc(other?.full_name||'Unknown')}</b><small>@${esc(other?.username||'')}</small></span>
+        <small>Request pending</small>
+      </div>`;
+    }).join('');
+
+    let cards=arr.map(x=>{
+      let other=x.requester===user.id?x.recipient_profile:x.requester_profile;
+      let bal=(x.transactions||[]).reduce((s,t)=>s+(t.direction==='they_owe_me'?1:-1)*Number(t.amount),0);
+      return `<button class="personrow" data-open="${x.id}">
+        <span class="avatar">${esc((other?.full_name||'?')[0])}</span>
+        <span><b>${esc(other?.full_name||'Unknown')}</b><small>@${esc(other?.username||'')}</small></span>
+        <strong class="${bal>0?'green':bal<0?'red':'blue'}">${money(Math.abs(bal))}
+          <small>${bal>0?'They owe you':bal<0?'You owe them':'Settled'}</small>
+        </strong>
+      </button>`;
+    }).join('');
+
+    return `<button class="back" data-action="home">← Back to Home</button>
+      <div class="sectionhead">
+        <div><h1>People</h1><p>Connect with people by username.</p></div>
+        <button class="primary" id="addPerson">+ Add people</button>
+      </div>
+      <h3>Received requests (${incoming.length})</h3>
+      ${requests||'<p class="muted">No received requests.</p>'}
+      <h3>Sent requests (${outgoing.length})</h3>
+      ${sent||'<p class="muted">No sent requests.</p>'}
+      <h3>Connected people</h3>
+      ${cards?`<div class="peoplelist">${cards}</div>`:'<p class="muted">No connections yet.</p>'}`;
+  }
+
+  let cards=arr.map(x=>{
+    if(page==='house'){
+      let tx=x.home_transactions||[];
+      let inc=tx.filter(t=>t.kind==='income').reduce((a,t)=>a+Number(t.amount),0);
+      let out=tx.filter(t=>t.kind==='expense').reduce((a,t)=>a+Number(t.amount),0);
+      let net=inc-out;
+      return `<button class="item" data-open="${x.id}">
+        <h3>${esc(x.name)}</h3>
+        <p>${(x.home_members||[]).filter(m=>m.status==='accepted').length} members</p>
+        <b class="outline ${net>0?'green':net<0?'red':'yellow'}">Total ${money(net)}</b>
+      </button>`;
+    }
+    return `<button class="item" data-open="${x.id}">
+      <h3>${esc(x.name)}</h3>
+      <p>${(x.group_members||[]).length} members · ${(x.group_bills||[]).length} bills</p>
+    </button>`;
+  }).join('');
+
+  return `<button class="back" data-action="home">← Back to Home</button>
+    <div class="sectionhead">
+      <div><h1>${title}</h1><p>${page==='house'?'Create separate household spaces.':'Split shared expenses with your group.'}</p></div>
+      <button class="primary" id="${add}">+ ${page==='house'?'Add home':'Create group'}</button>
+    </div>
+    ${cards?`<div class="items">${cards}</div>`:'<div class="empty">Nothing here yet. Use the button above to get started.</div>'}
+    ${selected?detailView():''}`;
+}
+
 function detailView(){let x=(page==='house'?cache.homes:page==='people'?cache.people:cache.groups).find(a=>a.id===selected);if(!x)return '';if(page==='house'){let tx=x.home_transactions||[],inc=tx.filter(t=>t.kind==='income').reduce((a,t)=>a+Number(t.amount),0),out=tx.filter(t=>t.kind==='expense').reduce((a,t)=>a+Number(t.amount),0),net=inc-out;return `<section class="detail"><div class="sectionhead"><h2>${esc(x.name)}</h2><button data-back>Close</button></div><p>Household members and admin access are controlled by invitations.</p><div class="stats"><div>Income <b class="green">${money(inc)}</b></div><div>Expenditure <b class="red">${money(out)}</b></div><div class="outline ${net>0?'green':net<0?'red':'yellow'}">Total <b>${money(net)}</b></div></div><button class="primary" id="addHomeEntry">+ Add income / expenditure</button><h3>History</h3>${history(tx.map(t=>({...t,label:t.kind})))}</section>`}if(page==='people'){let other=x.requester===user.id?x.recipient_profile:x.requester_profile;return `<section class="detail"><div class="sectionhead"><div><h2>${esc(other?.full_name||'Person')}</h2><p>@${esc(other?.username||'')}</p></div><button data-back>Close</button></div><button class="primary" id="addDebt">+ Add amount & reason</button><h3>History</h3>${history(x.transactions||[])}</section>`}return `<section class="detail"><div class="sectionhead"><h2>${esc(x.name)}</h2><button data-back>Close</button></div><p>Members: ${(x.group_members||[]).map(m=>esc(m.profiles?.full_name||'')).join(', ')}</p><button class="primary" id="addBill">+ Add bill / split expense</button><h3>Who owes whom</h3>${(x.group_bills||[]).map(b=>`<p>${esc(b.title)} · ${money(b.total)}<br>${(b.bill_shares||[]).map(s=>`${esc(s.user_id===user.id?'You':s.user_id)}: ${money(s.amount)}`).join(' · ')}</p>`).join('')||'<p class="muted">No bills yet.</p>'}</section>`}
 function history(rows){return rows.length?rows.map(t=>`<div class="historyrow"><span><b>${esc(t.reason||t.title||t.kind||'Transaction')}</b><small>${new Date(t.created_at||Date.now()).toLocaleDateString()}</small></span><b>${money(t.amount||t.total)}</b></div>`).join(''):'<p class="muted">No history yet.</p>'}
 function action(a,id){if(a.startsWith('page-')){page=a.slice(5);selected=null;render()}else if(a==='home'){page='';selected=null;render()}}
